@@ -1,0 +1,21 @@
+{
+  "name": "@toonix/engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Toonix scene engine: scene evaluation, geometry, hit testing, snapping, transform maths and the PixiJS drawing adapter. No React, no Tauri.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pixi": "./src/pixi/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@toonix/core": "workspace:^",
+    "pixi.js": "8.24"
+  }
+}

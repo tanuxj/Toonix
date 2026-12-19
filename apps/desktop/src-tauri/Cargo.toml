@@ -1,0 +1,52 @@
+[package]
+name = "toonix"
+version = "0.1.0"
+description = "Toonix: a local-first 2D animation studio"
+authors = ["Toonix"]
+edition = "2021"
+rust-version = "1.82"
+
+[lib]
+name = "toonix_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tauri-plugin-dialog = "2"
+sha2 = "0.10"
+imagesize = "0.13"
+percent-encoding = "2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+anthropic = { version = "0.3", default-features = false, features = ["rustls"] }
+getrandom = "0.3"
+tokio = { version = "1", features = ["net", "io-util", "sync", "time", "process", "macros"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+panic = "abort"
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[dev-dependencies]
+anthropic = { version = "0.3", default-features = false, features = ["rustls", "test-util"] }
+tauri = { version = "2", features = ["test"] }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

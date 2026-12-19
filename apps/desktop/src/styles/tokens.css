@@ -1,0 +1,111 @@
+/*
+ * Toonix design tokens. The single source for colour, type, spacing, radius, shadow and motion.
+ * Components use these variables only; no raw hex values or pixel sizes outside this file
+ * (layout dimensions such as panel widths are the exception). See docs/UI_DESIGN_SYSTEM.md.
+ */
+:root {
+  color-scheme: light;
+
+  /* Brand (from the mascot icon) */
+  --brand-cream: #fdf3ea;
+  --brand-ink: #141210;
+  --brand-violet: #7438f8;
+
+  /* Neutrals: warm greys, slightly yellow, so the canvas feels like paper rather than a dashboard */
+  --bg-app: #f6f4f0; /* window chrome, panels */
+  --bg-panel: #fbfaf7; /* raised panels, popovers */
+  --bg-surface: #ffffff; /* inputs, cards, the canvas page */
+  --bg-sunken: #efece6; /* canvas surround, timeline track lanes */
+  --bg-hover: rgba(20, 18, 16, 0.05);
+  --bg-active: rgba(20, 18, 16, 0.09);
+
+  --text-1: #1a1917; /* primary */
+  --text-2: #57534d; /* secondary */
+  --text-3: #8a857c; /* tertiary, placeholders */
+  --text-disabled: #b6b1a7;
+  --text-on-accent: #ffffff;
+
+  --line: #e5e1d9; /* separators */
+  --line-strong: #d4cfc5; /* input borders */
+
+  /* Accent: used sparingly for selection, focus, the primary action and the playhead */
+  --accent: #6d32f0;
+  --accent-hover: #5f27dc;
+  --accent-soft: rgba(109, 50, 240, 0.1);
+  --accent-ring: rgba(109, 50, 240, 0.35);
+
+  /* Semantic */
+  --success: #1e7f4a;
+  --success-soft: rgba(30, 127, 74, 0.1);
+  --warning: #a86a12;
+  --warning-soft: rgba(168, 106, 18, 0.12);
+  --danger: #c8372b;
+  --danger-soft: rgba(200, 55, 43, 0.1);
+
+  /* Typography */
+  --font-ui:
+    "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+  --font-display:
+    "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  --text-xs: 11px; /* timeline ruler, badges */
+  --text-sm: 12px; /* dense lists, property labels */
+  --text-md: 13px; /* default UI text */
+  --text-lg: 15px; /* panel titles */
+  --text-xl: 20px; /* dialog titles */
+  --text-2xl: 28px; /* home screen title */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.45;
+
+  /* Spacing: 4 px grid with a 2 px half-step for dense controls */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Radius: mildly rounded, never pill-shaped except toggles and avatars */
+  --radius-sm: 4px; /* buttons, inputs */
+  --radius-md: 6px; /* menus, popovers, panels */
+  --radius-lg: 10px; /* dialogs, thumbnails */
+
+  /* Control sizes */
+  --control-sm: 24px;
+  --control-md: 28px;
+  --control-lg: 32px;
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-lg: 18px;
+
+  /* Elevation */
+  --shadow-1: 0 1px 2px rgba(20, 18, 16, 0.06);
+  --shadow-2: 0 1px 2px rgba(20, 18, 16, 0.06), 0 4px 12px rgba(20, 18, 16, 0.06);
+  --shadow-3: 0 2px 4px rgba(20, 18, 16, 0.06), 0 12px 32px rgba(20, 18, 16, 0.14);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-fast: 90ms; /* hover, press */
+  --duration-base: 160ms; /* panels, popovers */
+  --duration-slow: 240ms; /* dialogs, workspace switches */
+
+  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}
