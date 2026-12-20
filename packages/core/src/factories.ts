@@ -59,6 +59,7 @@ export function createProject(options: NewProjectOptions): ProjectDocument {
     sceneOrder: [scene.id],
     script: { source: "", blocks: [] },
     narratorVoice: null,
+    storyPlan: null,
     exportSettings: { format: "mp4", scale: 1, quality: "standard", includeAudio: true },
   };
 }

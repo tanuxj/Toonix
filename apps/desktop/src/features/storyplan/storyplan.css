@@ -1,0 +1,364 @@
+/* Story plan review window. */
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: min(70vh, 720px);
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+
+.plan-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: flex-end;
+}
+
+.plan-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 140px;
+  flex: 1 1 140px;
+}
+
+.plan-field--wide {
+  flex: 1 1 100%;
+}
+
+.plan-field--num {
+  flex: 0 1 96px;
+  min-width: 80px;
+}
+
+.plan-field--swatch {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.plan-field-label {
+  font-size: var(--text-xs);
+  color: var(--text-2);
+}
+
+.plan-area {
+  resize: vertical;
+  min-height: 48px;
+  font: inherit;
+  line-height: var(--leading-normal);
+}
+
+.plan-swatch {
+  width: 40px;
+  height: var(--control-md);
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+
+.plan-total,
+.plan-hint,
+.plan-none {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.plan-none {
+  color: var(--text-3);
+}
+
+.plan-time {
+  align-self: center;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.plan-problems {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  color: var(--text-1);
+  font-size: var(--text-sm);
+}
+
+.plan-problems ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+}
+
+/* Groups (cast, props, actions...) */
+.plan-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.plan-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.plan-group-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-1);
+}
+
+.plan-count {
+  margin-left: var(--space-1);
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-sunken);
+  color: var(--text-2);
+  font-weight: var(--weight-regular);
+  font-size: var(--text-xs);
+}
+
+.plan-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.plan-row-fields {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.plan-who {
+  align-self: center;
+  min-width: 90px;
+  font-size: var(--text-md);
+}
+
+/* Story beats */
+.plan-beats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.plan-beats li {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.plan-beats li > input:last-child {
+  flex: 1;
+}
+
+.plan-beat-name {
+  flex: 0 0 140px;
+  font-weight: var(--weight-medium);
+}
+
+/* Cast */
+.plan-cast-list,
+.plan-scenes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.plan-cast {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.plan-cast-main {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.plan-cast-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1-5);
+  min-width: 120px;
+}
+
+/* Scenes */
+.plan-scene {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+}
+
+.plan-scene-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-1-5) var(--space-2);
+}
+
+.plan-scene-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.plan-scene-toggle:hover {
+  background: var(--bg-hover);
+}
+
+.plan-scene-no {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.plan-scene-title {
+  font-weight: var(--weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-scene-meta {
+  color: var(--text-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.plan-scene-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.plan-scene-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.plan-ask {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.plan-ask .plan-area {
+  flex: 1;
+}
+
+.plan-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.plan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 1px var(--space-2);
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  background: var(--bg-sunken);
+  color: var(--text-2);
+}
+
+.plan-badge .tx-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.plan-badge.is-new {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.plan-badge.is-changed {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.plan-badge.is-built {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.plan-badge.is-warning {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.plan-summary {
+  flex: 1;
+  align-self: center;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+/* Entry points: the banner in the assistant panel and the Story workspace button */
+.plan-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-3) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--accent-ring);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  font-size: var(--text-sm);
+}
+
+.plan-banner > span {
+  flex: 1;
+}

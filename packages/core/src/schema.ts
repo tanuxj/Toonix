@@ -16,7 +16,7 @@ import { z } from "zod";
 import { idPattern, type IdKind } from "./ids.js";
 
 export const PROJECT_FORMAT = "toonix-project";
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 // ---------------------------------------------------------------------------------------------- IDs
 
@@ -534,6 +534,237 @@ export const ScriptBlock = z.object({
 });
 export type ScriptBlock = z.infer<typeof ScriptBlock>;
 
+// ------------------------------------------------------------------------------------ Story plan
+
+/** A short name a plan uses to refer to its own cast, scenes and props: "boy", "bedroom", "phone". */
+export const PlanKey = z
+  .string()
+  .regex(
+    /^[a-z0-9][a-z0-9_-]{0,39}$/,
+    "Use lowercase letters, digits, - or _ (up to 40), e.g. boy or bedroom",
+  );
+export type PlanKey = z.infer<typeof PlanKey>;
+
+/** A position as a fraction of the frame: x 0 = left edge, 1 = right edge; y 0 = top, 1 = bottom. */
+const Fraction = z.number().min(-1).max(2);
+const PlanSeconds = z.number().min(0).max(600);
+const PlanText = (max: number) => z.string().trim().max(max);
+
+export const PLAN_SETTINGS = ["plain", "room", "outdoors_day", "outdoors_night", "street"] as const;
+export const PLAN_ACTIONS = [
+  "walk",
+  "run",
+  "move",
+  "jump",
+  "wave",
+  "point",
+  "sit",
+  "surprised",
+  "idle",
+  "talk",
+  "appear",
+  "disappear",
+  "scale",
+  "rotate",
+] as const;
+
+export const PlanLook = z.object({
+  skin: Color.optional(),
+  hair: Color.optional(),
+  top: Color.optional(),
+  bottom: Color.optional(),
+});
+export type PlanLook = z.infer<typeof PlanLook>;
+
+export const PlanCastMember = z.object({
+  key: PlanKey,
+  name: Name,
+  kind: z.enum(["person", "animal"]).default("person"),
+  description: PlanText(400).default(""),
+  look: PlanLook.default({}),
+  /** The library character made (or matched) for this cast member. Set when the plan is applied. */
+  characterId: CharacterId.nullable().default(null),
+});
+export type PlanCastMember = z.infer<typeof PlanCastMember>;
+
+export const PlanPlacement = z.object({
+  who: PlanKey,
+  x: Fraction,
+  /** Where the character's feet are. */
+  y: Fraction,
+  /** 1 = a standing person about a third of the frame tall. */
+  scale: z.number().min(0.1).max(5).default(1),
+});
+
+export const PlanProp = z.object({
+  key: PlanKey,
+  name: Name,
+  shape: z.enum(["rect", "ellipse", "polygon", "text"]),
+  /** Centre of the prop. */
+  x: Fraction,
+  y: Fraction,
+  /** Size as a fraction of the frame width / height. */
+  width: z.number().min(0).max(2).default(0.1),
+  height: z.number().min(0).max(2).default(0.1),
+  color: Color.default("#8a6a4f"),
+  /** Number of sides for a polygon (3 = triangle). */
+  sides: z.number().int().min(3).max(12).default(3),
+  text: PlanText(200).default(""),
+  rotation: z.number().min(-360).max(360).default(0),
+  /** Drawn behind the characters (default) or in front of them. */
+  layer: z.enum(["back", "front"]).default("back"),
+});
+export type PlanProp = z.infer<typeof PlanProp>;
+
+export const PlanAction = z.object({
+  /** A cast member's key or a prop's key. */
+  who: PlanKey,
+  kind: z.enum(PLAN_ACTIONS),
+  startSec: PlanSeconds,
+  durationSec: z.number().min(0.1).max(600).default(1),
+  /** Where a walk, run or move ends (fractions of the frame; feet for characters). */
+  toX: Fraction.optional(),
+  toY: Fraction.optional(),
+  /** For `scale`: the size to reach, as a multiple of the current size. For `rotate`: degrees. */
+  amount: z.number().min(-3600).max(3600).optional(),
+  /** What the action is for, in the writer's words ("He checks his phone"). */
+  note: PlanText(300).default(""),
+});
+export type PlanAction = z.infer<typeof PlanAction>;
+
+export const PlanDialogue = z.object({
+  /** A cast member's key, or "narrator". */
+  who: PlanKey,
+  text: PlanText(600).min(1),
+  direction: PlanText(120).default(""),
+  /** When the line starts. Lines without a time follow the previous one. */
+  startSec: PlanSeconds.optional(),
+});
+export type PlanDialogue = z.infer<typeof PlanDialogue>;
+
+export const PlanScene = z.object({
+  key: PlanKey,
+  title: Name,
+  summary: PlanText(1000).default(""),
+  durationSec: z.number().min(1).max(300),
+  setting: z.enum(PLAN_SETTINGS).default("plain"),
+  /** The place in words ("a cosy bedroom at sunrise"); kept as a note and colours the backdrop. */
+  settingNote: PlanText(300).default(""),
+  backgroundColor: Color.optional(),
+  cast: z.array(PlanPlacement).max(12).default([]),
+  props: z.array(PlanProp).max(30).default([]),
+  actions: z.array(PlanAction).max(80).default([]),
+  dialogue: z.array(PlanDialogue).max(60).default([]),
+  /** A fixed framing for the scene: where the camera looks (fractions of the frame) and how close. */
+  camera: z
+    .object({
+      x: Fraction.default(0.5),
+      y: Fraction.default(0.5),
+      zoom: z.number().min(0.3).max(4).default(1),
+      note: PlanText(200).default(""),
+    })
+    .optional(),
+  transition: z
+    .object({ kind: z.enum(["cut", "fade", "dissolve"]), seconds: z.number().min(0).max(5).default(0.5) })
+    .default({ kind: "cut", seconds: 0 }),
+  /** Sound the scene needs. Toonix adds an empty track for each; the user supplies the sound. */
+  audio: z
+    .array(
+      z.object({
+        kind: z.enum(["music", "sfx", "ambient"]),
+        description: PlanText(200).min(1),
+      }),
+    )
+    .max(10)
+    .default([]),
+  /** The scene made from this plan scene. Set when the plan is applied. */
+  sceneId: SceneId.nullable().default(null),
+  /** Fingerprint of what was generated (see storyPlan.ts), to tell later hand edits. */
+  fingerprint: z.string().max(40).nullable().default(null),
+});
+export type PlanScene = z.infer<typeof PlanScene>;
+
+export const StoryPlan = z
+  .object({
+    title: Name,
+    logline: PlanText(500).default(""),
+    /** The story's shape: setup, turning points, ending. Shown in the preview. */
+    structure: z
+      .array(z.object({ beat: PlanText(60).min(1), summary: PlanText(500).default("") }))
+      .max(12)
+      .default([]),
+    cast: z.array(PlanCastMember).max(12).default([]),
+    scenes: z.array(PlanScene).min(1).max(40),
+  })
+  .superRefine((plan, ctx) => {
+    const castKeys = new Set<string>();
+    for (const [i, c] of plan.cast.entries()) {
+      if (castKeys.has(c.key))
+        ctx.addIssue({
+          code: "custom",
+          path: ["cast", i, "key"],
+          message: `Cast key "${c.key}" is used twice`,
+        });
+      castKeys.add(c.key);
+    }
+    const sceneKeys = new Set<string>();
+    for (const [i, s] of plan.scenes.entries()) {
+      if (sceneKeys.has(s.key))
+        ctx.addIssue({
+          code: "custom",
+          path: ["scenes", i, "key"],
+          message: `Scene key "${s.key}" is used twice`,
+        });
+      sceneKeys.add(s.key);
+      const propKeys = new Set<string>();
+      for (const [j, p] of s.props.entries()) {
+        if (propKeys.has(p.key) || castKeys.has(p.key)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["scenes", i, "props", j, "key"],
+            message: `Key "${p.key}" is already used in this scene`,
+          });
+        }
+        propKeys.add(p.key);
+      }
+      const inScene = new Set<string>(propKeys);
+      for (const [j, p] of s.cast.entries()) {
+        if (!castKeys.has(p.who))
+          ctx.addIssue({
+            code: "custom",
+            path: ["scenes", i, "cast", j, "who"],
+            message: `"${p.who}" is not in the cast`,
+          });
+        inScene.add(p.who);
+      }
+      for (const [j, a] of s.actions.entries()) {
+        if (!inScene.has(a.who))
+          ctx.addIssue({
+            code: "custom",
+            path: ["scenes", i, "actions", j, "who"],
+            message: `"${a.who}" is not a cast member placed in this scene, or a prop of it`,
+          });
+        if (a.startSec >= s.durationSec)
+          ctx.addIssue({
+            code: "custom",
+            path: ["scenes", i, "actions", j, "startSec"],
+            message: `Starts at ${String(a.startSec)}s but the scene is ${String(s.durationSec)}s long`,
+          });
+      }
+      for (const [j, d] of s.dialogue.entries()) {
+        if (d.who !== "narrator" && !castKeys.has(d.who))
+          ctx.addIssue({
+            code: "custom",
+            path: ["scenes", i, "dialogue", j, "who"],
+            message: `"${d.who}" is not in the cast (use "narrator" for narration)`,
+          });
+      }
+    }
+  });
+export type StoryPlan = z.infer<typeof StoryPlan>;
+/** What a caller may pass: fields with defaults can be left out. */
+export type StoryPlanInput = z.input<typeof StoryPlan>;
+
 // ---------------------------------------------------------------------------------------- Project
 
 export const ProjectSettings = z.object({
@@ -575,6 +806,8 @@ export const ProjectDocument = z.object({
   /** The script as the writer typed it (`source`) and the blocks read from it (see script.ts). */
   script: z.object({ source: z.string().max(500_000), blocks: z.array(ScriptBlock).max(10_000) }),
   narratorVoice: VoiceAssignment.nullable(),
+  /** The story plan the project's scenes were made from (Phase 11), or null. */
+  storyPlan: StoryPlan.nullable(),
   exportSettings: ExportSettings,
 });
 export type ProjectDocument = z.infer<typeof ProjectDocument>;

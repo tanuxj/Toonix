@@ -35,12 +35,14 @@ import {
   useAssistantPrefs,
   type ChatItem,
 } from "./assistantSession";
+import { PlanBanner } from "../storyplan/PlanEntry";
 import { refreshClaudeCode, sendChat, stopChat, useClaudeCode } from "./claudeCodeChat";
 import { useMcp } from "./mcpBridge";
 import { providerInfo, shortName } from "./providers";
 import "./assistant.css";
 
 const STARTERS = [
+  "Plan a 30-second cartoon: a boy wakes up, checks his phone, gets a surprising message and runs out of his room.",
   "Turn my script into scenes and cast a character for each speaker.",
   "Give this scene a simple background: sky, ground and a sun.",
   "Make the selected object bounce twice over two seconds.",
@@ -300,6 +302,7 @@ export function AssistantPanel() {
           </div>
         )}
       </div>
+      <PlanBanner />
       {!canChat && appsConnected && (
         <footer className="ai-footer">
           <UndoRun />

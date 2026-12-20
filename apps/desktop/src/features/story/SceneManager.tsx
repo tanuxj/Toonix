@@ -11,6 +11,7 @@ import { useStudio } from "../../stores/studio";
 import { IconButton } from "../../ui/Button";
 import { openMenu, toast } from "../../ui/overlays";
 import { addScene, deleteScene, moveScene, renameScene } from "../studio/sceneActions";
+import { StoryPlanButton } from "../storyplan/PlanEntry";
 import { openScene, pauseStory } from "./storyState";
 
 export function duplicateScene(sceneId: SceneId): void {
@@ -270,6 +271,7 @@ export function SceneManager() {
         <span className="panel-meta tabular" title="Length of the whole story">
           {order.length} · {formatTimecode(total, fps)}
         </span>
+        <StoryPlanButton />
         <IconButton
           size="sm"
           icon={Plus}

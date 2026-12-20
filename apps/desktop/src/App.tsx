@@ -23,6 +23,7 @@ import { NewProjectDialog } from "./features/home/NewProjectDialog";
 import { SettingsDialog } from "./features/settings/SettingsDialog";
 import { AnimationWorkspace } from "./features/studio/AnimationWorkspace";
 import { StoryWorkspace } from "./features/story/StoryWorkspace";
+import { PlanReviewHost } from "./features/storyplan/PlanReview";
 import { useAudioSync } from "./features/audio/audioSync";
 import { useWorkspace } from "./app/workspaces";
 import { useRigSync } from "./features/rig/rigSync";
@@ -123,6 +124,7 @@ function ProjectWorkspace() {
     <div className="project-body">
       {current === "story" ? <StoryWorkspace /> : <AnimationWorkspace />}
       {assistantOpen && <AssistantPanel />}
+      <PlanReviewHost />
     </div>
   );
 }

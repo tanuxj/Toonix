@@ -4,7 +4,7 @@ A local-first desktop studio for 2D animation and storytelling: draw characters,
 timeline, write the script, add voices and music, and export finished videos. AI assistance (Claude,
 ElevenLabs) is optional; everything works offline without it.
 
-**Status:** Phases 0–9 complete (foundation through ElevenLabs voices); Phase 10 next. See [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
+**Status:** Phases 0–11 complete (foundation through the AI story-to-animation workflow); Phase 12 next. See [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
 
 ## Requirements
 

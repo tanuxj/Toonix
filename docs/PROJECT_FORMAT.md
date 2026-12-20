@@ -29,7 +29,7 @@ paths (`assets/images/3fa1….png`); absolute paths and `..` are rejected by the
 ```jsonc
 {
   "format": "toonix-project",       // identifies the file
-  "schemaVersion": 4,               // bumped on every incompatible change; see Migrations
+  "schemaVersion": 5,               // bumped on every incompatible change; see Migrations
   "id": "prj_…",
   "meta": { "name", "createdAt", "modifiedAt", "createdWith" },
   "settings": { "width": 1920, "height": 1080, "fps": 24, "backgroundColor": "#ffffff" },
@@ -186,3 +186,12 @@ a fixture of the old version and a test that loads it.
 | 1 → 2 | Placed `character` nodes get `clips: []`; bones get `minRotation`, `maxRotation`, `role` = null |
 | 2 → 3 | Script blocks get `speaker` and `seconds: null`; `script.source` is written from the blocks     |
 | 3 → 4 | Voice assignments get default `settings`; assets get `generated: null`                          |
+| 4 → 5 | `storyPlan` is added (null)                                                                     |
+
+## Story plan (schema v5)
+
+`storyPlan` is `null` or a `StoryPlan`: title, logline, beats, `cast` (name, kind, colours, `characterId` once
+built) and `scenes` (key, title, duration, setting, camera, placements, props, actions, dialogue, sound
+needs, `sceneId` and `fingerprint` once built). The fingerprint hashes a scene's nodes, tracks, camera and
+background (not audio) so Toonix can tell when a built scene was edited by hand. Script sections made from a
+plan start with a `// toonix-plan: <key>` note under a heading.

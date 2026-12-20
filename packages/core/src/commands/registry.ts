@@ -73,6 +73,7 @@ import {
   updateAudioTrack,
 } from "./audio.js";
 import { assignVoice, placeSpokenLine, updateSpeechSettings } from "./voice.js";
+import { resetScene, setStoryPlan } from "./story.js";
 import type { CommandDef } from "./types.js";
 
 /**
@@ -104,6 +105,8 @@ export const builtinCommands = [
   assignVoice,
   updateSpeechSettings,
   placeSpokenLine,
+  setStoryPlan,
+  resetScene,
   createNode,
   updateNode,
   deleteNodes,

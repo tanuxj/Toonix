@@ -213,3 +213,8 @@ empty state says so and links to Settings. With no key but the switch on, the em
 to your Claude apps" and the footer replaces the composer with Undo plus a note to chat in Claude Code or
 Claude Desktop. Edits from an outside Claude app add a notice "Your Claude app is making changes." (also
 a toast) and the usual activity rows; Toonix comes to the front when one needs a confirmation.
+
+Story plan (Phase 11): a ClipboardList button in the Story panel header opens "Story plan" (980 px dialog).
+Cast cards and scene cards show badges (New, Will be rebuilt, Already built, Edited by hand). Footer: a
+summary line, Discard plan, Keep for later, Apply plan. A banner in the assistant panel reopens a pending
+draft. The assistant's first starter is "Plan a 30-second cartoon: …".

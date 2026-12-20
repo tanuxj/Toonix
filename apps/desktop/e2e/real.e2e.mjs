@@ -193,6 +193,48 @@ const elevenUrl = `http://127.0.0.1:${eleven.address().port}`;
 // A mock Anthropic API (Phase 10): the model lookup, and a conversation in which Claude adds a scene
 // with a tool call and then reports it.
 const CLAUDE_KEY = `sk-ant-e2e-${randomBytes(12).toString("hex")}`;
+// The plan the mock Claude sends when asked to plan a story (Phase 11).
+const E2E_PLAN = {
+  title: "Bruno's Walk",
+  logline: "A bear walks to the park and finds a balloon.",
+  structure: [{ beat: "Setup", summary: "Bruno sets off" }],
+  cast: [{ key: "bruno", name: "Bruno", kind: "person", look: { top: "#a0522d", skin: "#c68642" } }],
+  scenes: [
+    {
+      key: "home",
+      title: "Bruno's House",
+      summary: "Bruno waves goodbye.",
+      durationSec: 4,
+      setting: "room",
+      cast: [{ who: "bruno", x: 0.4, y: 0.85 }],
+      actions: [{ who: "bruno", kind: "wave", startSec: 0.5, durationSec: 1.5 }],
+      dialogue: [{ who: "bruno", text: "See you later!" }],
+    },
+    {
+      key: "park",
+      title: "The Park",
+      durationSec: 5,
+      setting: "outdoors_day",
+      cast: [{ who: "bruno", x: 0.1, y: 0.85 }],
+      props: [
+        {
+          key: "balloon",
+          name: "Balloon",
+          shape: "ellipse",
+          x: 0.7,
+          y: 0.4,
+          width: 0.08,
+          height: 0.12,
+          color: "#e84a5f",
+        },
+      ],
+      actions: [
+        { who: "bruno", kind: "walk", startSec: 0.5, durationSec: 3, toX: 0.6 },
+        { who: "balloon", kind: "appear", startSec: 1, durationSec: 0.5 },
+      ],
+    },
+  ],
+};
 const claudeRequests = [];
 const claude = createServer((req, res) => {
   let body = "";
@@ -242,6 +284,17 @@ const claude = createServer((req, res) => {
         stop_sequence: null,
         usage: { input_tokens: 1200, output_tokens: 40 },
       });
+      if (JSON.stringify(request.messages[0]).includes("Plan a story about")) {
+        return json(
+          200,
+          answered
+            ? message([{ type: "text", text: "The plan is open for you to review." }], "end_turn")
+            : message(
+                [{ type: "tool_use", id: "toolu_e2e_plan", name: "propose_story_plan", input: E2E_PLAN }],
+                "tool_use",
+              ),
+        );
+      }
       return json(
         200,
         answered
@@ -766,7 +819,7 @@ try {
     const character = Object.values(doc.characters ?? {})[0];
     const nodes = Object.values(doc.scenes[doc.sceneOrder[0]].nodes);
     return (
-      doc.schemaVersion === 4 &&
+      doc.schemaVersion === 5 &&
       Object.keys(character?.bones ?? {}).length === 16 &&
       Object.values(character?.clips ?? {}).some(
         (c) => c.name === "Wave" && Object.keys(c.tracks).length > 0,
@@ -891,6 +944,61 @@ try {
   check(
     "the voiced line survives reopening",
     voiceOk(JSON.parse(readFileSync(join(projectPath, "project.json"), "utf8"))),
+  );
+
+  // Story plan (Phase 11): the (mock) Claude proposes a plan, the window shows it without building
+  // anything, and Apply builds editable scenes, a character with its motions, script lines and keyframes.
+  const scenesBefore = scenes;
+  await chord(page, "KeyJ");
+  await page.waitForSelector("aside[aria-label='Assistant'] textarea");
+  await page.type("aside[aria-label='Assistant'] textarea", "Plan a story about a bear called Bruno");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("[role='dialog'][aria-label='Story plan'], [role='dialog']", {
+    timeout: 30_000,
+  });
+  await waitText(page, "Bruno's Walk");
+  await shot(page, "r2c-plan-review");
+  const untouched = JSON.parse(readFileSync(join(projectPath, "project.json"), "utf8"));
+  check(
+    "a proposed story plan builds nothing until it is applied",
+    !("Bruno's House" in Object.fromEntries(Object.values(untouched.scenes).map((sc) => [sc.name, 1]))) &&
+      (await page.$$eval("[role='dialog'] .plan-scene", (els) => els.length)) === 2,
+  );
+  await page.locator("[role='dialog'] button::-p-text(Apply plan)").click();
+  await page.waitForFunction(() => !document.querySelector("[role='dialog']"), { timeout: 30_000 });
+  await sleep(600);
+  await shot(page, "r2d-plan-applied");
+  await chord(page, "KeyS");
+  await page.waitForFunction(() => document.querySelector(".save-status")?.textContent.startsWith("Saved"));
+  const planned = JSON.parse(readFileSync(join(projectPath, "project.json"), "utf8"));
+  const planOk = (doc) => {
+    const house = Object.values(doc.scenes).find((sc) => sc.name === "Bruno's House");
+    const park = Object.values(doc.scenes).find((sc) => sc.name === "The Park");
+    const bruno = Object.values(doc.characters).find((c) => c.name === "Bruno");
+    const nodes = Object.values(park?.nodes ?? {});
+    return (
+      doc.schemaVersion === 5 &&
+      Boolean(house && park && bruno) &&
+      Object.keys(doc.scenes).length === scenesBefore + 2 &&
+      Object.keys(bruno.bones).length === 16 &&
+      Object.values(bruno.clips).some((c) => c.name === "Walk cycle" && Object.keys(c.tracks).length > 0) &&
+      nodes.some((n) => n.type === "character" && n.clips.length >= 2) &&
+      Object.values(park.tracks).some((t) => t.property === "x" && t.keyframes.length === 2) &&
+      doc.script.source.includes("Bruno: See you later!") &&
+      doc.script.blocks.find((b) => b.text === "See you later!")?.characterId === bruno.id &&
+      doc.storyPlan?.scenes.every((sc) => sc.sceneId && doc.scenes[sc.sceneId]) === true &&
+      doc.storyPlan.cast[0].characterId === bruno.id
+    );
+  };
+  check(
+    "the applied plan is saved: scenes, rigged character, keyframes, script lines and the plan",
+    planOk(planned),
+  );
+  check(
+    "the new scenes are listed and the story plays (no page errors)",
+    (await page.$$eval('[aria-label="Scenes"] [role="option"]', (rows) => rows.length)) ===
+      scenesBefore + 2 && pageErrors.length === 0,
+    pageErrors.join(" | "),
   );
   await chord(page, "KeyW");
   await page.waitForSelector('[aria-label="Recent projects"]');

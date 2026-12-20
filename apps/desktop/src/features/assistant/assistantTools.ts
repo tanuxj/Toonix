@@ -11,6 +11,7 @@
 import {
   builtinCommands,
   describeCommandsAsTools,
+  storyPlanSchemas,
   type ProjectDocument,
   type ProjectEditor,
 } from "@toonix/core";
@@ -18,10 +19,14 @@ import { backend, errorMessage } from "../../platform/backend";
 import { useStudio } from "../../stores/studio";
 import { confirmAction } from "../../ui/overlays";
 import { cannotVoice, generateLine, PROVIDER, voiceFor } from "../voice/voiceActions";
+import { parsePlan, proposePlan, rewriteScene, usePlan } from "../storyplan/planStore";
 import { characterDetails, sceneDetails } from "./projectContext";
 
-/** Commands the assistant never gets. */
-const HIDDEN_COMMANDS = new Set(["asset.add", "asset.relink"]);
+/**
+ * Commands the assistant never gets. The two story commands are how a plan is built and kept; only the
+ * user's Apply runs them, so a plan is always reviewed before it changes the project.
+ */
+const HIDDEN_COMMANDS = new Set(["asset.add", "asset.relink", "story.setPlan", "story.resetScene"]);
 
 /** Most characters of a tool result sent back to Claude. */
 const RESULT_LIMIT = 60_000;
@@ -42,7 +47,41 @@ const idInput = (key: string, description: string) => ({
   additionalProperties: false,
 });
 
+const planSchemas = storyPlanSchemas();
+
 const EXTRA_TOOLS: AssistantTool[] = [
+  {
+    name: "propose_story_plan",
+    description:
+      "Sends a whole story (cast, scenes, props, actions, dialogue, camera, transitions, sound needs) to the user's review window as a plan. It changes nothing in the project: the user reads it, edits it and presses Apply themselves, and Toonix then builds editable scenes, characters, keyframes and script lines from it. Use this for any request to make a whole animation, cartoon or story; do not build such a story scene by scene with other tools. Calling it again replaces the plan being reviewed (scenes keep their keys so unchanged ones are not rebuilt).",
+    input_schema: planSchemas.plan,
+    command: null,
+    destructive: false,
+  },
+  {
+    name: "propose_scene_rewrite",
+    description:
+      "Replaces ONE scene of the current story plan (the one being reviewed, else the project's saved plan) and sends the result to the review window. Nothing else in the plan or project changes until the user applies it, and applying rebuilds only that scene. Use it when the user wants a scene or an action in it redone. Keep the scene's cast and prop keys consistent with the plan; to change the cast, use propose_story_plan.",
+    input_schema: {
+      type: "object",
+      properties: {
+        sceneKey: { type: "string", description: "The key of the plan scene to replace." },
+        scene: planSchemas.scene,
+      },
+      required: ["sceneKey", "scene"],
+      additionalProperties: false,
+    },
+    command: null,
+    destructive: false,
+  },
+  {
+    name: "get_story_plan",
+    description:
+      "Returns the story plan the project was built from (saved) and the plan now being reviewed (draft), if any, with which scenes were built. Read-only.",
+    input_schema: { type: "object", properties: {}, additionalProperties: false },
+    command: null,
+    destructive: false,
+  },
   {
     name: "get_scene_details",
     description:
@@ -258,6 +297,43 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
       return character
         ? done(characterDetails(character), `Read ${character.name}`)
         : failed(`Character ${String(id)} does not exist.`);
+    }
+    case "propose_story_plan": {
+      const parsed = parsePlan(input);
+      if (!parsed.ok) return failed(parsed.message);
+      proposePlan(parsed.plan, "assistant");
+      return done(
+        {
+          status: "shown_to_the_user_for_review",
+          scenes: parsed.plan.scenes.map((s) => s.key),
+          note: "Nothing has been built. Tell the user the plan is open for them to read and edit, and that Apply builds it. Do not try to build the scenes yourself.",
+        },
+        `Sent the plan “${parsed.plan.title}” for review`,
+      );
+    }
+    case "propose_scene_rewrite": {
+      const key = stringInput(input, "sceneKey");
+      const scene =
+        typeof input === "object" && input !== null ? (input as Record<string, unknown>).scene : null;
+      if (!key) return failed("sceneKey is required.");
+      const result = rewriteScene(doc, key, scene);
+      if (!result.ok) return failed(result.message);
+      proposePlan(result.plan, "assistant", key);
+      return done(
+        {
+          status: "shown_to_the_user_for_review",
+          scene: key,
+          note: "Only this scene changes, and only when the user applies the plan. Nothing has been built yet.",
+        },
+        `Sent a new version of the scene “${key}” for review`,
+      );
+    }
+    case "get_story_plan": {
+      const draft = usePlan.getState().draft;
+      return done(
+        { saved: doc.storyPlan, draft },
+        doc.storyPlan || draft ? "Read the story plan" : "No story plan yet",
+      );
     }
     case "show_scene": {
       const id = stringInput(input, "sceneId");

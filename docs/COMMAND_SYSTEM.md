@@ -240,3 +240,8 @@ Claude as an error result with the zod issues. The user confirms before: any des
 Claude Desktop and Claude Code reach the same `runTool` through the local MCP bridge (see
 ARCHITECTURE §7), so their calls get the same validation, confirmations and undo grouping: one step
 per chat message, or per burst of outside calls less than two minutes apart.
+
+**Story plans (Phase 11).** `story.setPlan` (stores and links a plan) and `story.resetScene` (empties a
+scene before a rebuild; destructive) are hidden from the assistant. The assistant calls `propose_story_plan`
+or `propose_scene_rewrite`, which only open the review window; the user's Apply runs `applyStoryPlan`
+(`packages/core/src/storyPlan.ts`) as two merged transactions, so one Ctrl+Z undoes the whole build.

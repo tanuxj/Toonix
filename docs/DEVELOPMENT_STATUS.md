@@ -1,6 +1,50 @@
 # Development status
 
-_Last updated: 2026-12-19. Current phase: **9 complete — Phase 10 next** (phases now run back to back at the user's request)._
+_Last updated: 2026-12-20. Current phase: **11 complete — Phase 12 next** (phases run back to back at the user's request)._
+
+## Phase 11 — AI story-to-animation workflow ✅
+
+The assistant (or the user, from a blank plan) writes a **story plan**: title, cast, scenes with setting,
+camera, props, actions, dialogue and sound needs. The plan opens in a review window. Nothing is built until
+the user presses Apply, and then it is built with ordinary commands, so manual editing and undo work as
+everywhere else.
+
+### Done and verified
+
+| Item                | Evidence                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan format         | `StoryPlan` zod schema (`packages/core/src/schema.ts`): keys unique, every reference (cast, props, actions, dialogue) resolves, action times inside the scene. Stored in the project as `storyPlan` (schema v5, migration 4 → 5)                                                                                                    |
+| Review window       | Editable title, logline, beats, cast cards ("In your library" / "Will be drawn"), scene cards with camera, placements, props, actions, dialogue and sound needs; reorder, remove; badges New / Will be rebuilt / Already built / Edited by hand; "Redo with the assistant" per scene. Apply is disabled while the plan has problems |
+| AI tools            | `propose_story_plan`, `propose_scene_rewrite`, `get_story_plan`. They only fill the review window. The commands `story.setPlan` and `story.resetScene` are hidden from the assistant, so a plan always goes through review. Tool schemas are object-only, with no `$ref`, under 20k characters (tested)                             |
+| Building            | `applyStoryPlan` builds new scenes: backdrop preset, characters drawn from shapes with a skeleton, motion clips on demand, props, actions as keyframes, dialogue as script lines with timings, camera framing, empty audio tracks for sound needs, transitions. Two merged transactions = one undo step                             |
+| Re-applying         | Only new scenes and scenes whose plan changed are rebuilt in place; other scenes are untouched. Scenes edited by hand (fingerprint mismatch) ask for confirmation first. A scene dropped from the plan stays in the project. Existing characters are reused by id or name                                                           |
+| User work preserved | The script gets one `// toonix-plan: <key>` section per scene; the user's own script text is kept. Voicing lines does not count as a hand edit                                                                                                                                                                                      |
+| Project format      | Schema v5 with `storyPlan`; `scene.delete` unlinks plan scenes                                                                                                                                                                                                                                                                      |
+
+### Checks at close
+
+- `pnpm check`: clean (core 135, engine 39, desktop 107 tests; Rust tests and clippy).
+- `pnpm e2e`: 44/44 (needs a warm Vite cache or `E2E_TIMEOUT_S=240`; the first run after clearing the cache is slow).
+- `pnpm e2e:real`: see the note at the end of this section.
+
+### Known limitations
+
+- **Lip-sync is not implemented.** A generic "talk" motion plays while a line is spoken; it is not synced to the audio.
+- The camera is a fixed framing per scene; camera keyframes are not editable in this version, so plans cannot move the camera.
+- Characters and backdrops are simple shapes (person, animal; five backdrop presets). Plans are a fast first draft to edit, not finished art.
+- The draft plan lives in memory until applied; "Keep for later" does not survive closing the project. The applied plan is saved in the project.
+- Not tried against a live AI model: the flow is tested with scripted tool calls (unit, UI and real-app tests).
+
+## Phase 10 — Claude AI creative assistant ✅
+
+An assistant panel (Ctrl+J) whose tools are generated from the project's commands: typed, validated, one
+undo step per request, with confirmation for destructive actions. Chat routes: the user's own Anthropic key
+(OS credential store), another OpenAI-compatible service (`llm.rs`), or the user's installed Claude Code.
+Claude Desktop and Claude Code can also drive the open project through the local MCP bridge
+(`toonix --mcp-stdio`). The assistant has no filesystem or shell access. See ARCHITECTURE §7 and COMMAND_SYSTEM.
+
+Known limitations: Claude Desktop was not tried; the Claude Code route is for the user's own use; no live
+model was used in the automated tests.
 
 ## Phase 9 — ElevenLabs voice integration ✅
 
@@ -354,9 +398,6 @@ controls; it is replaced by the Home screen in Phase 1.
 - Installer build (`pnpm build`) has not been run; release packaging is verified in Phase 14.
 - Not a git repository yet.
 
-## Next: Phase 10 — Claude AI creative assistant
+## Next: Phase 12
 
-An assistant panel driven by the user's own Anthropic API key (stored like the ElevenLabs key), whose
-tools are the project's commands (typed, validated, undoable as one step per turn), with a compact
-project-context builder and confirmation for destructive actions. Manual editing keeps working
-without it.
+See `toonix-build.md`.

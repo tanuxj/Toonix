@@ -295,6 +295,20 @@ export function projectSummary(doc: ProjectDocument, view: ViewState): string {
     },
     scenes,
     characters,
+    ...(doc.storyPlan
+      ? {
+          storyPlan: {
+            title: doc.storyPlan.title,
+            cast: doc.storyPlan.cast.map((c) => ({ key: c.key, name: c.name, characterId: c.characterId })),
+            scenes: doc.storyPlan.scenes.map((s) => ({
+              key: s.key,
+              title: s.title,
+              seconds: s.durationSec,
+              sceneId: s.sceneId,
+            })),
+          },
+        }
+      : {}),
     assets: assets.slice(0, 200),
     ...(assets.length > 200 ? { moreAssets: assets.length - 200 } : {}),
   };

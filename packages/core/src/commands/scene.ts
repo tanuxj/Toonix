@@ -214,5 +214,12 @@ export const deleteScene = defineCommand({
     for (const block of doc.script.blocks) {
       if (block.sceneId === sceneId) block.sceneId = null;
     }
+    // A plan keeps its scene, just no longer linked to a generated one.
+    for (const planScene of doc.storyPlan?.scenes ?? []) {
+      if (planScene.sceneId === sceneId) {
+        planScene.sceneId = null;
+        planScene.fingerprint = null;
+      }
+    }
   },
 });

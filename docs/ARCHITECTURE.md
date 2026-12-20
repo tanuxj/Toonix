@@ -358,3 +358,7 @@ through public APIs, and every bug fix gets a regression test. Each old schema v
 - Small modules; no component over ~300 lines; no business logic in React components.
 - New dependencies need a reason in the PR/phase notes. Current runtime deps: react, react-dom,
   @tauri-apps/api, lucide-react, zod (schemas + AI tool JSON Schema), immer (immutable updates + patches).
+- **Story plans (Phase 11, built).** Pure TypeScript in `packages/core`: `schema.ts` (plan schema),
+  `storyPlan.ts` (review, fingerprints, `applyStoryPlan`), `storyCast.ts`, `storyBackdrops.ts`,
+  `storyScript.ts`. The desktop side (`features/storyplan`) holds the draft in a store and renders the
+  review window; the assistant only proposes. Nothing here touches Rust, the network or the filesystem.

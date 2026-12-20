@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CURRENT_SCHEMA_VERSION,
   DEFAULT_SPEECH_SETTINGS,
   LINE_GAP_FRAMES,
   clipLengthFrames,
@@ -75,7 +76,7 @@ describe("voices", () => {
     const loaded = parseProject(JSON.stringify(raw));
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
-    expect(loaded.doc.schemaVersion).toBe(4);
+    expect(loaded.doc.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(loaded.doc.characters[boy]!.voice?.settings).toEqual(DEFAULT_SPEECH_SETTINGS);
     expect(loaded.doc.narratorVoice?.settings).toEqual(DEFAULT_SPEECH_SETTINGS);
     expect(Object.values(loaded.doc.assets).every((a) => a.generated === null)).toBe(true);

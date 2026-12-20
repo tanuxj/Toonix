@@ -218,11 +218,14 @@ const vite = await createServer({
 await vite.listen();
 const stopVite = () => vite.close();
 
+// A slow machine (cold Vite cache, heavy load) can raise the limit: E2E_TIMEOUT_S=300 node e2e/shell.e2e.mjs
+const limitSeconds = Number(process.env.E2E_TIMEOUT_S ?? 120);
+const errors = [];
 let browser;
 const watchdog = setTimeout(() => {
-  console.error("e2e timed out after 120s");
+  console.error(`e2e timed out after ${String(limitSeconds)}s`);
   process.exit(1);
-}, 120_000);
+}, limitSeconds * 1000);
 try {
   await waitForServer(URL);
   browser = await puppeteer.launch({
@@ -232,7 +235,6 @@ try {
     args: ["--no-first-run", "--hide-scrollbars", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   const page = await browser.newPage();
-  const errors = [];
   page.setDefaultTimeout(10_000);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => {
@@ -240,7 +242,7 @@ try {
   });
   await page.evaluateOnNewDocument(installFakeTauri);
   await page.setViewport({ width: 1440, height: 900 });
-  await page.goto(URL, { waitUntil: "load", timeout: 60_000 });
+  await page.goto(URL, { waitUntil: "load", timeout: Math.max(60, limitSeconds / 2) * 1000 });
   const shot = async (name) => {
     if (shotsDir) await page.screenshot({ path: join(shotsDir, `${name}.png`) });
   };
@@ -784,7 +786,7 @@ try {
 
   check("no console errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 } catch (error) {
-  check("e2e run completed", false, String(error));
+  check("e2e run completed", false, `${String(error)} ${errors.slice(0, 3).join(" | ")}`);
   const pages = (await browser?.pages()) ?? [];
   const last = pages.at(-1);
   if (shotsDir && last) await last.screenshot({ path: join(shotsDir, "failure.png") });

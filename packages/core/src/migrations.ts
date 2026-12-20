@@ -93,6 +93,11 @@ export const MIGRATIONS: MigrationTable = {
     upgrade(doc.narratorVoice);
     return doc;
   },
+  /** 4 -> 5 (Phase 11, story plans): a project may keep the story plan its scenes were made from. */
+  4: (doc) => {
+    doc.storyPlan ??= null;
+    return doc;
+  },
 };
 
 export type MigrationOutcome =

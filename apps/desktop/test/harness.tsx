@@ -1,3 +1,4 @@
+import { usePlan } from "../src/features/storyplan/planStore";
 /** Shared setup for full-app tests: fake backend, store resets, and common UI steps. */
 import { clearMocks } from "@tauri-apps/api/mocks";
 import { useVoiceDialog } from "../src/features/voice/VoiceDialog";
@@ -74,6 +75,7 @@ export function useAppHarness(): { readonly fake: FakeBackend } {
     });
     useAssistantKey.setState({ status: null, error: null });
     useLlmKeys.setState({ status: {}, error: null });
+    usePlan.setState({ draft: null, open: false, regenerate: [], from: "blank", focusKey: null });
     useAssistantPrefs.setState({
       effort: "medium",
       mcpEnabled: false,
