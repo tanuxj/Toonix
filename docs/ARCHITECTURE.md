@@ -277,6 +277,19 @@ Implemented in Phase 8:
   release build cannot be redirected. The window side (`features/voice/`) turns a generated file into
   an asset plus a timeline clip in one transaction. Lip-sync from the audio is not implemented yet
   (Phase 10+ in the roadmap).
+- **Other AI providers (Phase 10, built).** `src-tauri/src/llm.rs` lets the in-app chat use any service
+  with an OpenAI-style chat API: OpenAI, xAI Grok, DeepSeek, Google Gemini (its OpenAI-compatible
+  endpoint), Mistral, Groq, OpenRouter, or a local/custom server (Ollama, LM Studio). The window still
+  speaks one format (Anthropic-style messages and tools); Rust translates a request into
+  `chat/completions` (system prompt, `tool_calls`, `tool` results; thinking blocks dropped) and the
+  answer back into the same message shape (`tool_use` blocks, `stop_reason`), so the tool loop,
+  confirmations and undo are unchanged. Keys are kept per provider (account `llm-<id>`) in the same
+  credential store and go only in the `Authorization` header to that provider's fixed address;
+  redirects are not followed. A custom address must be https, or http to this computer, with no login,
+  query or fragment. `llm_test` lists the provider's models (free) and checks the chosen one. The model
+  is the user's choice (a suggestion per provider); it must support tool calling. Claude stays the
+  tuned default; other models vary in quality. Not tried against the live services (no keys here):
+  tested against a local mock HTTP server.
 - **Claude apps over MCP (Phase 10, built).** Toonix is also a local MCP server, so Claude Desktop and
   Claude Code (on the user's own Claude plan, no API key) can use the same tools. `toonix --mcp-stdio`
   (checked first in `main.rs`, before any window is created) is a small stdio JSON-RPC bridge

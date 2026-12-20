@@ -50,6 +50,9 @@ export interface FakeBackend {
   assistantRequests: { system: string; tools: { name: string }[]; messages: unknown[]; effort: string }[];
   /** Makes the next assistant request fail with this error. */
   assistantFailNext: { code: string; message: string } | null;
+  /** Keys saved for other providers (by provider id) and what was sent to them. */
+  llmKeys: Record<string, string>;
+  llmRequests: { provider: string; baseUrl: string | null; model: string; request: unknown }[];
   /** The local connection for Claude apps (MCP). */
   mcp: { enabled: boolean; tools: { name: string }[]; instructions: string };
   /** The user's Claude Code, and what a message sent through it does. */
@@ -102,6 +105,8 @@ export function installFakeBackend(): FakeBackend {
     assistantReplies: [],
     assistantRequests: [],
     assistantFailNext: null,
+    llmKeys: {},
+    llmRequests: [],
     mcp: { enabled: false, tools: [], instructions: "" },
     claudeCode: { installed: true, version: "2.1.293 (Claude Code)" },
     claudeCodeRun: null,
@@ -312,6 +317,35 @@ export function installFakeBackend(): FakeBackend {
           if (!next) throw { code: "provider", message: "No fake reply queued." };
           const reply = typeof next === "function" ? next(request.messages) : next;
           return { id: `msg_${String(fake.assistantRequests.length)}`, role: "assistant", ...reply };
+        }
+        case "llm_key_status": {
+          const key = fake.llmKeys[String(args.provider)];
+          return { configured: key !== undefined, hint: key ? `…${key.slice(-4)}` : null };
+        }
+        case "llm_key_set":
+          fake.llmKeys[String(args.provider)] = String(args.key);
+          return { configured: true, hint: `…${String(args.key).slice(-4)}` };
+        case "llm_key_clear":
+          delete fake.llmKeys[String(args.provider)];
+          return null;
+        case "llm_test":
+          if (fake.llmKeys[String(args.provider)] === undefined && args.provider !== "custom")
+            throw { code: "auth", message: "Add your API key first." };
+          return { models: 12, modelFound: true };
+        case "llm_send": {
+          if (fake.llmKeys[String(args.provider)] === undefined && args.provider !== "custom")
+            throw { code: "auth", message: "Add your API key first." };
+          const request = structuredClone(args.request) as FakeBackend["assistantRequests"][number];
+          fake.llmRequests.push({
+            provider: String(args.provider),
+            baseUrl: (args.baseUrl as string | null) ?? null,
+            model: String(args.model),
+            request,
+          });
+          const next = fake.assistantReplies.shift();
+          if (!next) throw { code: "provider", message: "No fake reply queued." };
+          const reply = typeof next === "function" ? next(request.messages) : next;
+          return { id: `chat_${String(fake.llmRequests.length)}`, role: "assistant", ...reply };
         }
         case "mcp_status":
           return { enabled: fake.mcp.enabled, command: "C:\\Toonix\\toonix.exe", args: ["--mcp-stdio"] };

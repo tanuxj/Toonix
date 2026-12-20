@@ -23,7 +23,11 @@ import { Button, IconButton } from "../../ui/Button";
 import {
   canUndoAssistant,
   newChat,
+  assistantName,
   refreshAssistantKey,
+  refreshLlmKey,
+  useLlmKeys,
+  useApiReady,
   toggleAssistant,
   undoAssistant,
   useAssistant,
@@ -33,6 +37,7 @@ import {
 } from "./assistantSession";
 import { refreshClaudeCode, sendChat, stopChat, useClaudeCode } from "./claudeCodeChat";
 import { useMcp } from "./mcpBridge";
+import { providerInfo, shortName } from "./providers";
 import "./assistant.css";
 
 const STARTERS = [
@@ -80,13 +85,18 @@ function Item({ item }: { item: ChatItem }) {
 function NoKey() {
   const show = useDialogs((s) => s.show);
   const unavailable = useAssistantKey((s) => s.error);
+  const provider = useAssistantPrefs((s) => s.provider);
+  const other = provider !== "anthropic";
+  const label = provider === "custom" ? "your local or custom model" : providerInfo(provider).name;
   return (
     <div className="ai-empty">
       <KeyRound className="ai-empty-icon" aria-hidden />
-      <div className="ai-empty-title">Connect Claude</div>
+      <div className="ai-empty-title">{other ? "Connect an AI model" : "Connect Claude"}</div>
       <p className="ai-empty-body">
         {unavailable ??
-          "Chat here with your own Anthropic API key, or let Claude Desktop or Claude Code edit this project with your Claude plan (no key needed)."}
+          (other
+            ? `Finish setting up ${label} to chat here, or switch to another provider. Claude apps can also edit this project (no key needed).`
+            : "Chat here with your own Anthropic API key, or let Claude Desktop or Claude Code edit this project with your Claude plan (no key needed). Other providers (OpenAI, Grok, DeepSeek, Gemini, local models) are in Settings too.")}
       </p>
       {!unavailable && (
         <div className="ai-empty-actions">
@@ -97,7 +107,7 @@ function NoKey() {
               show("assistantSettings");
             }}
           >
-            Add API key
+            {other ? "Set up provider" : "Add API key"}
           </Button>
           <Button
             size="sm"
@@ -210,16 +220,24 @@ export function AssistantPanel() {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const busy = phase !== "idle";
-  const hasKey = status?.configured === true && !unavailable;
+  const hasKey = useApiReady();
+  const provider = useAssistantPrefs((s) => s.provider);
+  const name = assistantName();
   const appsConnected = useMcp((s) => s.status?.enabled === true);
   const viaClaudeCode = useAssistantPrefs((s) => s.chatVia === "claudeCode");
   const claudeCode = useClaudeCode((s) => s.status);
   const canChat = viaClaudeCode ? claudeCode?.installed === true : hasKey;
   const lookingForClaudeCode = viaClaudeCode && claudeCode === null;
+  const otherKey = useLlmKeys((s) => s.status[provider]);
+  const lookingForKey = !viaClaudeCode && provider !== "anthropic" && provider !== "custom" && !otherKey;
 
   useEffect(() => {
     void refreshAssistantKey();
   }, []);
+
+  useEffect(() => {
+    if (provider !== "anthropic") void refreshLlmKey(provider);
+  }, [provider]);
 
   useEffect(() => {
     if (viaClaudeCode) void refreshClaudeCode();
@@ -258,7 +276,8 @@ export function AssistantPanel() {
         />
       </header>
       <div className="ai-list" ref={listRef} aria-live="polite">
-        {(status === null && !unavailable) || lookingForClaudeCode ? null : items.length > 0 ? (
+        {(status === null && !unavailable) || lookingForClaudeCode || lookingForKey ? null : items.length >
+          0 ? (
           items.map((item) => <Item key={item.id} item={item} />)
         ) : canChat ? (
           <Starters
@@ -277,7 +296,7 @@ export function AssistantPanel() {
         {busy && (
           <div className="ai-status" role="status">
             <LoaderCircle className="tx-icon spin" aria-hidden />
-            {stopping ? "Stopping…" : phase === "thinking" ? "Claude is thinking…" : "Applying changes…"}
+            {stopping ? "Stopping…" : phase === "thinking" ? `${name} is thinking…` : "Applying changes…"}
           </div>
         )}
       </div>
@@ -302,8 +321,8 @@ export function AssistantPanel() {
             <textarea
               ref={inputRef}
               className="tx-input ai-input"
-              aria-label="Message Claude"
-              placeholder="Ask Claude to change your project…"
+              aria-label={`Message ${name}`}
+              placeholder={`Ask ${name} to change your project…`}
               rows={3}
               maxLength={8000}
               value={draft}
@@ -336,7 +355,11 @@ export function AssistantPanel() {
           <p className="ai-privacy">
             {viaClaudeCode
               ? "Sent through your Claude Code (your Claude plan) with a summary of this project."
-              : "Sending shares your message and a summary of this project with Anthropic."}
+              : provider === "anthropic"
+                ? "Sending shares your message and a summary of this project with Anthropic."
+                : provider === "custom"
+                  ? "Sending shares your message and a summary of this project with the address you set."
+                  : `Sending shares your message and a summary of this project with ${shortName(providerInfo(provider))}.`}
           </p>
         </footer>
       )}

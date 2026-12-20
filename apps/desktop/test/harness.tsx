@@ -8,7 +8,12 @@ import {
   useVoiceKey,
   useVoiceLibrary,
 } from "../src/features/voice/voiceActions";
-import { useAssistant, useAssistantKey, useAssistantPrefs } from "../src/features/assistant/assistantSession";
+import {
+  useAssistant,
+  useAssistantKey,
+  useAssistantPrefs,
+  useLlmKeys,
+} from "../src/features/assistant/assistantSession";
 import { useClaudeCode } from "../src/features/assistant/claudeCodeChat";
 import { useMcp } from "../src/features/assistant/mcpBridge";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -68,7 +73,15 @@ export function useAppHarness(): { readonly fake: FakeBackend } {
       claudeSession: null,
     });
     useAssistantKey.setState({ status: null, error: null });
-    useAssistantPrefs.setState({ effort: "medium", mcpEnabled: false, chatVia: "api" });
+    useLlmKeys.setState({ status: {}, error: null });
+    useAssistantPrefs.setState({
+      effort: "medium",
+      mcpEnabled: false,
+      chatVia: "api",
+      provider: "anthropic",
+      models: {},
+      customUrl: "",
+    });
     useMcp.setState({ status: null, error: null, busy: false });
     useClaudeCode.setState({ status: null, checking: false });
   });

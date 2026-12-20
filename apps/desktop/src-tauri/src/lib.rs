@@ -12,6 +12,7 @@ pub mod commands;
 pub mod dialogs;
 pub mod error;
 pub mod fsutil;
+pub mod llm;
 pub mod mcp;
 pub mod project;
 pub mod recent;
@@ -53,6 +54,11 @@ pub fn run() {
             assistant::assistant_key_clear,
             assistant::assistant_test,
             assistant::assistant_send,
+            llm::llm_key_status,
+            llm::llm_key_set,
+            llm::llm_key_clear,
+            llm::llm_test,
+            llm::llm_send,
             claude_code::claude_code_status,
             claude_code::claude_code_send,
             claude_code::claude_code_stop,

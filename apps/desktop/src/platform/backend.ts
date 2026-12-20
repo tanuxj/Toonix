@@ -145,6 +145,12 @@ export interface AssistantReply {
   usage?: Record<string, unknown>;
 }
 
+/** What `llm_test` found at another provider. */
+export interface LlmConnection {
+  models: number;
+  modelFound: boolean;
+}
+
 /** The local MCP connection for Claude apps, and the program they start to reach it. */
 export interface McpStatus {
   enabled: boolean;
@@ -265,6 +271,16 @@ export const backend = {
   assistantTest: () => call<AssistantConnection>("assistant_test"),
   /** Sends the conversation to Claude and resolves to its reply. */
   assistantSend: (request: AssistantRequest) => call<AssistantReply>("assistant_send", { request }),
+
+  /** Other providers (OpenAI-style chat APIs): keys are kept per provider id, requests run in Rust. */
+  llmKeyStatus: (provider: string) => call<VoiceKeyStatus>("llm_key_status", { provider }),
+  llmKeySet: (provider: string, key: string) => call<VoiceKeyStatus>("llm_key_set", { provider, key }),
+  llmKeyClear: (provider: string) => call<null>("llm_key_clear", { provider }),
+  llmTest: (provider: string, baseUrl: string | null, model: string) =>
+    call<LlmConnection>("llm_test", { provider, baseUrl, model }),
+  /** Same request and reply shapes as `assistantSend`; Rust translates to and from the provider's API. */
+  llmSend: (provider: string, baseUrl: string | null, model: string, request: AssistantRequest) =>
+    call<AssistantReply>("llm_send", { provider, baseUrl, model, request }),
 
   claudeCodeStatus: () => call<ClaudeCodeStatus>("claude_code_status"),
   /** Sends a chat message through the user's Claude Code; its text streams as `claude-code-text` events. */

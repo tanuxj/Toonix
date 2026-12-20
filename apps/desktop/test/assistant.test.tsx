@@ -38,7 +38,7 @@ async function openPanel() {
 }
 
 async function send(panel: HTMLElement, text: string) {
-  const input = await within(panel).findByRole("textbox", { name: "Message Claude" });
+  const input = await within(panel).findByRole("textbox", { name: /^Message / });
   fireEvent.change(input, { target: { value: text } });
   fireEvent.keyDown(input, { key: "Enter" });
 }
@@ -268,6 +268,63 @@ describe("Claude apps and Claude Code", () => {
     });
   });
 
+  it("chats with another provider: key, model, the same tools and one undo", async () => {
+    await createProject("Other");
+    act(() => {
+      useDialogs.getState().show("assistantSettings");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    fireEvent.change(await within(dialog).findByLabelText("Service"), { target: { value: "deepseek" } });
+    // The provider's own section: a model suggestion, then the key goes to the credential store.
+    expect(await within(dialog).findByDisplayValue("deepseek-chat")).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("API key"), {
+      target: { value: "sk-deepseek-0123456789" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save key" }));
+    await within(dialog).findByText(/Connected · 12 models/);
+    expect(h.fake.llmKeys["deepseek"]).toBe("sk-deepseek-0123456789");
+    expect(h.fake.assistantKey).toBeNull();
+    expect(document.body.textContent).not.toContain("sk-deepseek-0123456789");
+    fireEvent.change(within(dialog).getByLabelText("Model"), { target: { value: "deepseek-reasoner" } });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+
+    h.fake.assistantReplies = [toolUse("c1", "scene_create", { name: "Harbor" }), say("Added Harbor.")];
+    const panel = await openPanel();
+    await send(panel, "Add a harbor");
+    await within(panel).findByText("Added Harbor.");
+    expect(sceneNamed("Harbor")).toBeTruthy();
+    expect(h.fake.assistantRequests).toHaveLength(0); // nothing went to Anthropic
+    expect(h.fake.llmRequests[0]).toMatchObject({
+      provider: "deepseek",
+      baseUrl: null,
+      model: "deepseek-reasoner",
+    });
+    expect(within(panel).getByText(/with DeepSeek\./)).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Undo AI changes" }));
+    expect(sceneNamed("Harbor")).toBeUndefined();
+  });
+
+  it("asks to finish setting up a provider that has no key, and a local one only needs an address", async () => {
+    await createProject("Setup");
+    act(() => {
+      useAssistantPrefs.setState({ provider: "openai" });
+    });
+    const panel = await openPanel();
+    await within(panel).findByText("Connect an AI model");
+    expect(within(panel).queryByRole("textbox")).toBeNull();
+    act(() => {
+      useAssistantPrefs.setState({ provider: "custom", customUrl: "http://localhost:11434/v1" });
+    });
+    h.fake.assistantReplies = [say("Hello from the local model.")];
+    await send(panel, "Hi");
+    await within(panel).findByText("Hello from the local model.");
+    expect(h.fake.llmRequests[0]).toMatchObject({
+      provider: "custom",
+      baseUrl: "http://localhost:11434/v1",
+      model: "llama3.1:8b",
+    });
+  });
+
   it("says when Claude Code is not installed", async () => {
     h.fake.claudeCode = { installed: false, version: null };
     act(() => {
@@ -305,7 +362,7 @@ describe("Claude apps and Claude Code", () => {
     const panel = await openPanel();
     await within(panel).findByText("Connected to your Claude apps");
     fireEvent.click(within(panel).getByRole("button", { name: "Chat here with my Claude Code" }));
-    await within(panel).findByRole("textbox", { name: "Message Claude" });
+    await within(panel).findByRole("textbox", { name: /^Message / });
     expect(useAssistantPrefs.getState().chatVia).toBe("claudeCode");
   });
 

@@ -58,7 +58,8 @@ export function ClaudeAppsSettings() {
       <p className="settings-intro">
         No API key needed: your Claude app uses your own Claude plan and edits the project open here, with the
         same tools, confirmations and undo as the assistant. Only apps on this computer can connect, and only
-        while Toonix is open.
+        while Toonix is open. Any other app that supports MCP servers (for example Codex or Cursor) can use
+        the same command and arguments.
       </p>
       {error && !status ? (
         <p className="tx-form-error" role="alert">

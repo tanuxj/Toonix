@@ -1,5 +1,6 @@
 /**
- * Settings → Assistant: the user's own Anthropic API key and how hard Claude thinks. The key goes
+ * Settings → Assistant: how the chat connects (an API key for Claude or another provider, or the user's
+ * Claude Code), and for Claude how hard it thinks. The key goes
  * straight to the OS credential store through the backend; the window only learns whether one is saved
  * and its last characters.
  */
@@ -24,6 +25,8 @@ import {
 import { ClaudeAppsSettings } from "./ClaudeAppsSettings";
 import { refreshClaudeCode, useClaudeCode } from "./claudeCodeChat";
 import { setMcpEnabled, useMcp } from "./mcpBridge";
+import { OtherProviderSettings } from "./ProviderSettings";
+import { PROVIDERS, type ProviderId } from "./providers";
 import "./assistant.css";
 
 const EFFORTS: { id: AssistantEffort; label: string; hint: string }[] = [
@@ -40,6 +43,8 @@ const EFFORTS: { id: AssistantEffort; label: string; hint: string }[] = [
 function ChatRoute() {
   const via = useAssistantPrefs((s) => s.chatVia);
   const setVia = useAssistantPrefs((s) => s.setChatVia);
+  const provider = useAssistantPrefs((s) => s.provider);
+  const setProvider = useAssistantPrefs((s) => s.setProvider);
   const claudeCode = useClaudeCode((s) => s.status);
   const checking = useClaudeCode((s) => s.checking);
 
@@ -65,7 +70,7 @@ function ChatRoute() {
             choose("api");
           }}
         />
-        An Anthropic API key (pay per use)
+        An API key (Claude, OpenAI, Grok, DeepSeek, Gemini, local models… pay per use)
       </label>
       <label className="mcp-switch">
         <input
@@ -78,6 +83,24 @@ function ChatRoute() {
         />
         My Claude Code (my Claude plan, no API key)
       </label>
+      {via === "api" && (
+        <Field label="Service" htmlFor="chat-provider">
+          <select
+            id="chat-provider"
+            className="tx-select"
+            value={provider}
+            onChange={(e) => {
+              setProvider(e.target.value as ProviderId);
+            }}
+          >
+            {PROVIDERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       {via === "claudeCode" && (
         <p className="tx-field-hint" role="status">
           {checking || !claudeCode
@@ -95,6 +118,8 @@ export function AssistantSettings() {
   const status = useAssistantKey((s) => s.status);
   const unavailable = useAssistantKey((s) => s.error);
   const effort = useAssistantPrefs((s) => s.effort);
+  const via = useAssistantPrefs((s) => s.chatVia);
+  const provider = useAssistantPrefs((s) => s.provider);
   const setEffort = useAssistantPrefs((s) => s.setEffort);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
@@ -148,101 +173,107 @@ export function AssistantSettings() {
   return (
     <div className="tx-form">
       <ChatRoute />
-      <p className="settings-intro">
-        With an API key, the assistant uses <strong>Claude</strong> with your own Anthropic account. Your key
-        is kept in the system credential store, never in project files, and is only sent to Anthropic. When
-        you send a message, Claude receives it with a summary of the open project; nothing is sent before you
-        press Send.
-      </p>
-      {unavailable ? (
-        <p className="tx-form-error" role="alert">
-          {unavailable}
-        </p>
-      ) : status?.configured ? (
-        <Field label="Anthropic API key">
-          <div className="location-row">
-            <KeyRound className="tx-icon" aria-hidden />
-            <span className="voice-key-saved">
-              Saved key ending in <span className="mono">{status.hint?.replace("…", "") ?? "····"}</span>
-            </span>
-            <Button size="sm" icon={PlugZap} loading={testing} onClick={() => void test()}>
-              Test connection
-            </Button>
-            <Button size="sm" variant="ghost" icon={Trash2} onClick={() => void remove()}>
-              Remove
-            </Button>
-          </div>
-        </Field>
-      ) : null}
-      {!unavailable && (
-        <form
-          className="tx-field"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <label className="tx-field-label" htmlFor="assistant-key">
-            {status?.configured ? "Replace the key" : "Anthropic API key"}
-          </label>
-          <div className="location-row">
-            <input
-              id="assistant-key"
-              className="tx-input"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="sk-ant-…"
-              value={draft}
-              maxLength={300}
-              onChange={(e) => {
-                setDraft(e.target.value);
+      {via === "api" && provider !== "anthropic" ? (
+        <OtherProviderSettings key={provider} provider={provider} />
+      ) : (
+        <>
+          <p className="settings-intro">
+            With an API key, the assistant uses <strong>Claude</strong> with your own Anthropic account. Your
+            key is kept in the system credential store, never in project files, and is only sent to Anthropic.
+            When you send a message, Claude receives it with a summary of the open project; nothing is sent
+            before you press Send.
+          </p>
+          {unavailable ? (
+            <p className="tx-form-error" role="alert">
+              {unavailable}
+            </p>
+          ) : status?.configured ? (
+            <Field label="Anthropic API key">
+              <div className="location-row">
+                <KeyRound className="tx-icon" aria-hidden />
+                <span className="voice-key-saved">
+                  Saved key ending in <span className="mono">{status.hint?.replace("…", "") ?? "····"}</span>
+                </span>
+                <Button size="sm" icon={PlugZap} loading={testing} onClick={() => void test()}>
+                  Test connection
+                </Button>
+                <Button size="sm" variant="ghost" icon={Trash2} onClick={() => void remove()}>
+                  Remove
+                </Button>
+              </div>
+            </Field>
+          ) : null}
+          {!unavailable && (
+            <form
+              className="tx-field"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void save();
               }}
-            />
-            <Button type="submit" size="sm" variant="primary" loading={saving} disabled={!draft.trim()}>
-              Save key
-            </Button>
-          </div>
-          <div className="tx-field-hint">
-            Create one in the Anthropic Console (console.anthropic.com) under API keys.
-          </div>
-        </form>
+            >
+              <label className="tx-field-label" htmlFor="assistant-key">
+                {status?.configured ? "Replace the key" : "Anthropic API key"}
+              </label>
+              <div className="location-row">
+                <input
+                  id="assistant-key"
+                  className="tx-input"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="sk-ant-…"
+                  value={draft}
+                  maxLength={300}
+                  onChange={(e) => {
+                    setDraft(e.target.value);
+                  }}
+                />
+                <Button type="submit" size="sm" variant="primary" loading={saving} disabled={!draft.trim()}>
+                  Save key
+                </Button>
+              </div>
+              <div className="tx-field-hint">
+                Create one in the Anthropic Console (console.anthropic.com) under API keys.
+              </div>
+            </form>
+          )}
+          {connection && (
+            <div className="voice-account" role="status" aria-label="Anthropic connection">
+              <div className="voice-account-head">
+                <CircleCheck className="tx-icon check-pass" aria-hidden />
+                <span>
+                  Connected · <strong>{connection.displayName}</strong>
+                </span>
+              </div>
+            </div>
+          )}
+          {testError && (
+            <p className="tx-form-error" role="alert">
+              {testError}
+            </p>
+          )}
+          <Field label="Thinking" htmlFor="assistant-effort" hint={effortHint}>
+            <select
+              id="assistant-effort"
+              className="tx-select"
+              value={effort}
+              onChange={(e) => {
+                setEffort(e.target.value as AssistantEffort);
+              }}
+            >
+              {EFFORTS.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <p className="tx-field-hint">
+            If Claude Opus 5.5 declines a request on safety grounds, Anthropic retries it on a fallback model
+            in the same call.
+          </p>
+        </>
       )}
-      {connection && (
-        <div className="voice-account" role="status" aria-label="Anthropic connection">
-          <div className="voice-account-head">
-            <CircleCheck className="tx-icon check-pass" aria-hidden />
-            <span>
-              Connected · <strong>{connection.displayName}</strong>
-            </span>
-          </div>
-        </div>
-      )}
-      {testError && (
-        <p className="tx-form-error" role="alert">
-          {testError}
-        </p>
-      )}
-      <Field label="Thinking" htmlFor="assistant-effort" hint={effortHint}>
-        <select
-          id="assistant-effort"
-          className="tx-select"
-          value={effort}
-          onChange={(e) => {
-            setEffort(e.target.value as AssistantEffort);
-          }}
-        >
-          {EFFORTS.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.label}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <p className="tx-field-hint">
-        If Claude Opus 5.5 declines a request on safety grounds, Anthropic retries it on a fallback model in
-        the same call.
-      </p>
       <ClaudeAppsSettings />
     </div>
   );

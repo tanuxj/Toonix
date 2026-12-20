@@ -22,6 +22,7 @@ import { useStudio } from "../../stores/studio";
 import { toast } from "../../ui/overlays";
 import { describeCall, runTool, toolDefinitions } from "./assistantTools";
 import { projectSummary } from "./projectContext";
+import { providerInfo, shortName, type ProviderId } from "./providers";
 
 /** Most request/response rounds in one request before the loop stops and asks the user to continue. */
 export const MAX_ROUNDS = 25;
@@ -85,6 +86,50 @@ export async function clearAssistantKey(): Promise<boolean> {
   }
 }
 
+// ---------------------------------------------------------------------------- Other providers' keys
+
+interface LlmKeyState {
+  /** Saved-key status per provider id (absent until looked up). */
+  status: Partial<Record<ProviderId, VoiceKeyStatus>>;
+  error: string | null;
+}
+
+export const useLlmKeys = create<LlmKeyState>()(() => ({ status: {}, error: null }));
+
+export async function refreshLlmKey(provider: ProviderId): Promise<void> {
+  try {
+    const status = await backend.llmKeyStatus(provider);
+    useLlmKeys.setState((s) => ({ status: { ...s.status, [provider]: status }, error: null }));
+  } catch (error) {
+    useLlmKeys.setState({ error: errorMessage(error) });
+  }
+}
+
+export async function saveLlmKey(provider: ProviderId, key: string): Promise<boolean> {
+  try {
+    const status = await backend.llmKeySet(provider, key);
+    useLlmKeys.setState((s) => ({ status: { ...s.status, [provider]: status }, error: null }));
+    return true;
+  } catch (error) {
+    toast("error", "Could not save the key", errorMessage(error));
+    return false;
+  }
+}
+
+export async function clearLlmKey(provider: ProviderId): Promise<boolean> {
+  try {
+    await backend.llmKeyClear(provider);
+    useLlmKeys.setState((s) => ({
+      status: { ...s.status, [provider]: { configured: false, hint: null } },
+      error: null,
+    }));
+    return true;
+  } catch (error) {
+    toast("error", "Could not remove the key", errorMessage(error));
+    return false;
+  }
+}
+
 // -------------------------------------------------------------------------------------- Preferences
 
 interface AssistantPrefs {
@@ -93,6 +138,15 @@ interface AssistantPrefs {
   mcpEnabled: boolean;
   /** Where the in-app chat goes: the Anthropic API (key) or the user's own Claude Code (Claude plan). */
   chatVia: "api" | "claudeCode";
+  /** Which service answers when the chat goes through an API key. */
+  provider: ProviderId;
+  /** The model chosen per provider (empty = the suggested one). */
+  models: Partial<Record<ProviderId, string>>;
+  /** Address of a local or custom provider. */
+  customUrl: string;
+  setProvider: (provider: ProviderId) => void;
+  setModel: (provider: ProviderId, model: string) => void;
+  setCustomUrl: (url: string) => void;
   setEffort: (effort: AssistantEffort) => void;
   setMcpEnabled: (on: boolean) => void;
   setChatVia: (via: "api" | "claudeCode") => void;
@@ -104,6 +158,18 @@ export const useAssistantPrefs = create<AssistantPrefs>()(
       effort: "medium",
       mcpEnabled: false,
       chatVia: "api",
+      provider: "anthropic",
+      models: {},
+      customUrl: "",
+      setProvider: (provider) => {
+        set({ provider });
+      },
+      setModel: (provider, model) => {
+        set((s) => ({ models: { ...s.models, [provider]: model } }));
+      },
+      setCustomUrl: (customUrl) => {
+        set({ customUrl });
+      },
       setEffort: (effort) => {
         set({ effort });
       },
@@ -116,10 +182,56 @@ export const useAssistantPrefs = create<AssistantPrefs>()(
     }),
     {
       name: "toonix.assistant.v1",
-      partialize: ({ effort, mcpEnabled, chatVia }) => ({ effort, mcpEnabled, chatVia }),
+      partialize: ({ effort, mcpEnabled, chatVia, provider, models, customUrl }) => ({
+        effort,
+        mcpEnabled,
+        chatVia,
+        provider,
+        models,
+        customUrl,
+      }),
     },
   ),
 );
+
+/** The model to use for a provider: the user's choice, or the suggested one. */
+export function modelFor(provider: ProviderId, models: Partial<Record<ProviderId, string>>): string {
+  return models[provider]?.trim() || providerInfo(provider).model;
+}
+
+/** What the assistant is called in messages: "Claude", or the chosen provider's name. */
+export function assistantName(): string {
+  const { chatVia, provider } = useAssistantPrefs.getState();
+  if (chatVia === "claudeCode" || provider === "anthropic") return "Claude";
+  return provider === "custom" ? "The model" : shortName(providerInfo(provider));
+}
+
+/**
+ * Whether the API route can send now: Claude needs its key; other providers need theirs (a local or
+ * custom one only needs an address and a model).
+ */
+export function useApiReady(): boolean {
+  const provider = useAssistantPrefs((s) => s.provider);
+  const customUrl = useAssistantPrefs((s) => s.customUrl);
+  const anthropic = useAssistantKey((s) => s.status);
+  const anthropicError = useAssistantKey((s) => s.error);
+  const others = useLlmKeys((s) => s.status);
+  if (provider === "anthropic") return anthropic?.configured === true && !anthropicError;
+  if (provider === "custom") return customUrl.trim() !== "";
+  return others[provider]?.configured === true;
+}
+
+/** One request to whichever provider the chat is set to. */
+async function askProvider(request: Parameters<typeof backend.assistantSend>[0]): Promise<AssistantReply> {
+  const { provider, models, customUrl } = useAssistantPrefs.getState();
+  if (provider === "anthropic") return backend.assistantSend(request);
+  return backend.llmSend(
+    provider,
+    provider === "custom" ? customUrl : null,
+    modelFor(provider, models),
+    request,
+  );
+}
 
 // ------------------------------------------------------------------------------------- Conversation
 
@@ -287,14 +399,14 @@ export async function sendMessage(text: string): Promise<void> {
         addItem({
           kind: "notice",
           tone: "info",
-          text: `Paused after ${String(MAX_ROUNDS)} steps. Send “continue” to let Claude carry on.`,
+          text: `Paused after ${String(MAX_ROUNDS)} steps. Send “continue” to let ${assistantName()} carry on.`,
         });
         break;
       }
       useAssistant.setState({ phase: "thinking" });
       let reply: AssistantReply;
       try {
-        reply = await backend.assistantSend({
+        reply = await askProvider({
           system: SYSTEM_PROMPT,
           tools: toolDefinitions(),
           messages: convo.messages,
@@ -313,7 +425,7 @@ export async function sendMessage(text: string): Promise<void> {
       const calls = reply.content.filter((b) => b.type === "tool_use");
 
       if (reply.stop_reason === "refusal") {
-        addItem({ kind: "notice", tone: "info", text: "Claude declined this request." });
+        addItem({ kind: "notice", tone: "info", text: `${assistantName()} declined this request.` });
         break;
       }
       if (reply.stop_reason === "pause_turn") continue;
@@ -322,7 +434,7 @@ export async function sendMessage(text: string): Promise<void> {
           addItem({
             kind: "notice",
             tone: "info",
-            text: "Claude's reply was cut off. Send “continue” to resume.",
+            text: `${assistantName()}'s reply was cut off. Send “continue” to resume.`,
           });
         }
         break;
